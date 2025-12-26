@@ -1,0 +1,191 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  username      String    @unique
+  password      String
+  name          String?
+  bio           String?
+  avatar        String?
+  location      String?
+  privacyLevel  String    @default("private") // private, friends, public
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Recovery tracking
+  sobrietyDate  DateTime?
+  recoveryGoals String?
+
+  // Relations
+  posts         Post[]
+  comments      Comment[]
+  likes         Like[]
+  mealPlans     MealPlan[]
+  recoveryLogs  RecoveryLog[]
+  checkIns      CheckIn[]
+  followers     Follow[]  @relation("Following")
+  following     Follow[]  @relation("Followers")
+}
+
+model Post {
+  id          String    @id @default(cuid())
+  content     String
+  image       String?
+  privacy     String    @default("friends") // private, friends, public, neighborhood
+  type        String    @default("post") // post, question, milestone, support
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  comments    Comment[]
+  likes       Like[]
+}
+
+model Comment {
+  id          String    @id @default(cuid())
+  content     String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  postId      String
+  post        Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+}
+
+model Like {
+  id          String    @id @default(cuid())
+  createdAt   DateTime  @default(now())
+
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  postId      String
+  post        Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId])
+}
+
+model Follow {
+  id          String    @id @default(cuid())
+  createdAt   DateTime  @default(now())
+
+  followerId  String
+  follower    User      @relation("Followers", fields: [followerId], references: [id], onDelete: Cascade)
+
+  followingId String
+  following   User      @relation("Following", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@unique([followerId, followingId])
+}
+
+model MealPlan {
+  id          String    @id @default(cuid())
+  name        String
+  description String?
+  startDate   DateTime
+  endDate     DateTime
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  meals       Meal[]
+}
+
+model Meal {
+  id          String    @id @default(cuid())
+  name        String
+  type        String    // breakfast, lunch, dinner, snack
+  date        DateTime
+  notes       String?
+
+  mealPlanId  String
+  mealPlan    MealPlan  @relation(fields: [mealPlanId], references: [id], onDelete: Cascade)
+
+  recipeId    String?
+  recipe      Recipe?   @relation(fields: [recipeId], references: [id])
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Recipe {
+  id            String    @id @default(cuid())
+  name          String
+  description   String?
+  ingredients   String    // JSON string
+  instructions  String    // JSON string
+  prepTime      Int?      // in minutes
+  cookTime      Int?      // in minutes
+  servings      Int?
+  category      String?   // healthy, comfort, quick, etc.
+  nutrition     String?   // JSON string
+  image         String?
+
+  // Amazon affiliate links for ingredients
+  affiliateLinks String?  // JSON string of product links
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  meals         Meal[]
+}
+
+model RecoveryLog {
+  id          String    @id @default(cuid())
+  date        DateTime
+  mood        Int       // 1-10 scale
+  cravingLevel Int?     // 1-10 scale
+  notes       String?
+  triggers    String?   // JSON array
+  copingSkills String?  // JSON array
+
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model CheckIn {
+  id          String    @id @default(cuid())
+  type        String    // daily, weekly, milestone
+  dayCount    Int?
+  notes       String?
+  achievements String?  // JSON array
+
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt   DateTime  @default(now())
+}
+
+model Product {
+  id            String    @id @default(cuid())
+  name          String
+  description   String?
+  category      String    // fitness, nutrition, recovery, wellness
+  amazonASIN    String
+  affiliateLink String
+  image         String?
+  price         String?
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
