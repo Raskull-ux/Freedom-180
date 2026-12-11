@@ -25,7 +25,7 @@ export function emptyState() {
     checkins: {},
     goals: [],
     journal: [],
-    settings: { pinHash: null },
+    settings: { pinHash: null, lastBackupAt: null },
   };
 }
 
@@ -270,4 +270,46 @@ export function nextStep(state) {
 export function wordCount(text) {
   const t = (text || '').trim();
   return t ? t.split(/\s+/).length : 0;
+}
+
+// ---------- backups and exports ----------
+
+// True when there is something worth saving and no backup in the last `days` days.
+export function backupDue(state, now = new Date(), days = 7) {
+  const hasData = Object.keys(state.checkins).length > 0 || state.journal.length > 0 || state.goals.length > 0;
+  if (!hasData) return false;
+  const last = state.settings.lastBackupAt ? new Date(state.settings.lastBackupAt) : null;
+  if (!last || Number.isNaN(last.getTime())) return true;
+  return now.getTime() - last.getTime() > days * 24 * 60 * 60 * 1000;
+}
+
+// Journal as plain text, oldest first, readable in any app.
+export function journalText(state) {
+  const entries = [...state.journal].sort((a, b) => (a.date + (a.savedAt || '')).localeCompare(b.date + (b.savedAt || '')));
+  if (!entries.length) return 'Freedom 180 journal\n\nNo entries yet.\n';
+  const parts = entries.map(j => {
+    const head = `${j.date}${j.promptText ? `\nPrompt: ${j.promptText}` : ''}`;
+    return `${head}\n\n${j.text}`;
+  });
+  return `Freedom 180 journal\n\n${parts.join('\n\n----------\n\n')}\n`;
+}
+
+function csvCell(v) {
+  let t = v === undefined || v === null ? '' : String(v);
+  // Stop spreadsheet apps from treating text as a formula.
+  if (/^[=+\-@\t\r]/.test(t)) t = `'${t}`;
+  return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+}
+
+// Check-ins as a spreadsheet (CSV), one row per day, one column per goal.
+export function checkinsCSV(state) {
+  const tracks = state.tracks;
+  const header = ['date', 'mood', 'craving', ...tracks.map(t => t.label), 'slept', 'ate', 'water', 'moved', 'win', 'note'];
+  const rows = Object.keys(state.checkins).sort().map(k => {
+    const c = state.checkins[k];
+    const b = c.body || {};
+    return [k, c.mood, c.craving, ...tracks.map(t => (c.tracks || {})[t.id] || ''),
+      b.slept ? 'yes' : 'no', b.ate ? 'yes' : 'no', b.water ? 'yes' : 'no', b.moved ? 'yes' : 'no', c.win || '', c.note || ''];
+  });
+  return [header, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }

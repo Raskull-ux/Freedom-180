@@ -16,7 +16,8 @@ Freedom 180 is a peer support and self-tracking tool. It is not medical care, th
 - **Progress:** a plain-words weekly recap worked out on the phone, a 30-day mood and cravings chart, current run, longest run and total days per goal.
 - **Help is always one tap away**, even before setup: 911, 988 (call, text, chat), the SAMHSA National Helpline and Never Use Alone.
 - **Privacy screen:** optional 4 to 8 digit PIN that locks again after 2 minutes in the background.
-- **Backup and restore** to a file you keep, and a delete-everything button.
+- **Your data is hard to lose.** Backup and restore to a file you keep, a reminder on the Today screen when there is no backup from the last 7 days, journal drafts that save as you type, the journal as plain text and check-ins as a spreadsheet for use in other apps, and an offer to back up before delete-everything.
+- **Accessible:** every control has a label, the current screen is announced to screen readers, and text meets WCAG AA contrast.
 - **Works offline** and installs to the home screen (Progressive Web App).
 
 ## Run it
@@ -37,11 +38,11 @@ npm test
 
 Runs the data and stats tests with Node's built-in test runner (Node 20 or newer).
 
-An optional end-to-end flow test drives every screen in a simulated browser:
+Optional end-to-end tests drive every screen and the PIN lock in a simulated browser:
 
 ```
 npm install --no-save jsdom
-node tests/ui-smoke.mjs
+npm run test:ui
 ```
 
 ## Project layout

@@ -144,3 +144,46 @@ test('word count', () => {
   assert.equal(S.wordCount('  one two\nthree '), 3);
   assert.equal(S.wordCount(''), 0);
 });
+
+test('backup reminder: only when there is data and no recent backup', () => {
+  const s = withTrack();
+  const now = new Date('2026-12-11T12:00:00Z');
+  assert.equal(S.backupDue(s, now), false, 'nothing to save yet');
+  checkin(s, '2026-12-11', 'on');
+  assert.equal(S.backupDue(s, now), true, 'never backed up');
+  s.settings.lastBackupAt = '2026-12-09T12:00:00Z';
+  assert.equal(S.backupDue(s, now), false, 'backed up 2 days ago');
+  s.settings.lastBackupAt = '2026-12-01T12:00:00Z';
+  assert.equal(S.backupDue(s, now), true, 'backed up 10 days ago');
+  s.settings.lastBackupAt = 'garbage';
+  assert.equal(S.backupDue(s, now), true);
+});
+
+test('journal exports as readable text, oldest first', () => {
+  const s = withTrack();
+  assert.match(S.journalText(s), /No entries yet/);
+  s.journal.push({ id: 'b', date: '2026-12-11', text: 'second', promptText: '' });
+  s.journal.push({ id: 'a', date: '2026-12-10', text: 'first', promptText: 'What helped?' });
+  const t = S.journalText(s);
+  assert.ok(t.indexOf('first') < t.indexOf('second'));
+  assert.match(t, /Prompt: What helped\?/);
+});
+
+test('check-ins export as CSV with quoting and no formula injection', () => {
+  const s = withTrack();
+  s.tracks[0].label = 'Alcohol, beer';
+  checkin(s, '2026-12-10', 'slip', { win: '=HYPERLINK("x")', note: 'line one\nline two' });
+  checkin(s, '2026-12-11', 'on', { body: { moved: true } });
+  const lines = S.checkinsCSV(s).split('\r\n');
+  assert.equal(lines[0], 'date,mood,craving,"Alcohol, beer",slept,ate,water,moved,win,note');
+  assert.ok(lines[1].startsWith('2026-12-10,3,4,slip,'));
+  assert.ok(lines[1].includes(`"'=HYPERLINK(""x"")"`), 'formula is neutralized and quoted');
+  assert.ok(S.checkinsCSV(s).includes('"line one\nline two"'));
+  assert.ok(S.checkinsCSV(s).includes('2026-12-11,3,4,on,no,no,no,yes'));
+});
+
+test('old saves without lastBackupAt still load', () => {
+  const n = S.normalize({ settings: { pinHash: 'abc' }, tracks: [] });
+  assert.equal(n.settings.pinHash, 'abc');
+  assert.equal(n.settings.lastBackupAt, null);
+});

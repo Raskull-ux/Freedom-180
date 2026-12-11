@@ -45,6 +45,40 @@ async function sha256(text) {
   return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
+function download(filename, text, type) {
+  const blob = new Blob([text], { type });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function downloadBackup() {
+  download(`freedom180-backup-${S.dateKey()}.json`, JSON.stringify(S.makeBackup(state), null, 2), 'application/json');
+  state.settings.lastBackupAt = new Date().toISOString();
+  persist();
+}
+
+// Ask the browser not to clear this app's storage when space runs low.
+async function askPersist() {
+  try {
+    if (navigator.storage && navigator.storage.persist && !(await navigator.storage.persisted())) {
+      await navigator.storage.persist();
+    }
+  } catch { /* not supported, nothing to do */ }
+}
+
+const DRAFT_KEY = 'freedom180.draft';
+function readDraft() {
+  try { return JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); } catch { return null; }
+}
+function writeDraft(d) {
+  try { d ? localStorage.setItem(DRAFT_KEY, JSON.stringify(d)) : localStorage.removeItem(DRAFT_KEY); } catch { /* storage full */ }
+}
+
 function go(hash) {
   if (location.hash === hash) render();
   else location.hash = hash;
@@ -57,6 +91,15 @@ function viewOnboarding() {
   <section class="card hero">
     <h1>Freedom 180</h1>
     <p class="lead">A private place to track your recovery, your goals and your days. No account. No cloud. It stays on this phone.</p>
+  </section>
+  <section class="card">
+    <h2>How it works</h2>
+    <ol class="how">
+      <li><strong>Check in once a day.</strong> Mood, cravings, how your goal went. Under a minute.</li>
+      <li><strong>Your tree grows every day you show up.</strong> Showing up is the habit.</li>
+      <li><strong>A slip does not erase your progress.</strong> Your total days on plan never go down.</li>
+      <li><strong>Help is always one tap away.</strong> Top right corner, on every screen.</li>
+    </ol>
   </section>
   <form id="onboard" class="card stack">
     <label>What should the app call you? <span class="muted">(optional, a nickname is fine)</span>
@@ -87,6 +130,7 @@ function bindOnboarding() {
     state.tracks.push({ id: S.uid(), label, kind: f.get('kind') || 'stop', startDate: f.get('start') || S.dateKey(), active: true });
     state.profile.onboarded = true;
     persist();
+    askPersist();
     go('#/today');
   });
 }
@@ -123,6 +167,12 @@ function viewToday() {
     }).join('')}
   </section>
 
+  ${S.backupDue(state) ? `
+  <section class="card soft" id="backupnudge">
+    <p><strong>Save a backup.</strong> Everything lives only on this phone. If the browser data gets cleared or the phone is lost, a backup file is the only way to get it back.</p>
+    <div class="row wrap"><button class="btn" id="backupnow">Download backup</button><a class="link small" href="#/settings">Backup settings</a></div>
+  </section>` : ''}
+
   <section class="card">
     <p class="eyebrow">One step today</p>
     ${ns
@@ -139,6 +189,8 @@ function viewToday() {
 }
 
 function bindToday() {
+  const bn = document.getElementById('backupnow');
+  if (bn) bn.addEventListener('click', () => { downloadBackup(); toast('Backup saved to your downloads.'); render(); });
   app.querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', () => {
     const [gid, sid] = b.dataset.step.split(':');
     const g = state.goals.find(x => x.id === gid);
@@ -153,8 +205,8 @@ function bindToday() {
   }));
 }
 
-function scale(name, min, max, value, labels) {
-  let out = `<div class="scale" role="radiogroup">`;
+function scale(name, min, max, value, labels, label) {
+  let out = `<div class="scale" role="radiogroup" aria-label="${esc(label)}">`;
   for (let i = min; i <= max; i++) {
     out += `<label class="scale-opt"><input type="radio" name="${name}" value="${i}" ${value === i ? 'checked' : ''} required><span>${i}</span></label>`;
   }
@@ -174,17 +226,17 @@ function viewCheckin() {
       <p class="muted">${niceDate(key)}. Honest beats perfect. Nobody sees this but you.</p>
     </section>
     <section class="card">
-      <p class="q">How is your mood?</p>
-      ${scale('mood', 1, 5, c.mood, ['Rough', 'Good'])}
+      <p class="q" id="q-mood">How is your mood?</p>
+      ${scale('mood', 1, 5, c.mood, ['Rough', 'Good'], 'Mood, 1 is rough, 5 is good')}
     </section>
     <section class="card">
       <p class="q">Cravings today?</p>
-      ${scale('craving', 0, 10, c.craving, ['None', 'Intense'])}
+      ${scale('craving', 0, 10, c.craving, ['None', 'Intense'], 'Cravings, 0 is none, 10 is intense')}
     </section>
     ${active.map(t => `
       <section class="card">
         <p class="q">${esc(t.label)}</p>
-        <div class="seg three">
+        <div class="seg three" role="radiogroup" aria-label="${esc(t.label)} today">
           ${S.STATUSES.map(st => `<label class="seg-opt ${st}"><input type="radio" name="t_${t.id}" value="${st}" ${c.tracks?.[t.id] === st ? 'checked' : ''} required><span>${statusLabel[st]}</span></label>`).join('')}
         </div>
       </section>`).join('')}
@@ -352,6 +404,11 @@ function bindJournal() {
   }));
 }
 
+function draftFor(id) {
+  const d = readDraft();
+  return d && d.id === id && typeof d.text === 'string' && d.text.trim() ? d.text : undefined;
+}
+
 function viewJournalEdit(id) {
   const existing = id !== 'new' ? state.journal.find(j => j.id === id) : null;
   const p = existing ? { id: existing.promptId, text: existing.promptText } : promptForDate(S.dateKey());
@@ -363,7 +420,9 @@ function viewJournalEdit(id) {
       <button type="button" class="link small" id="shuffle">Different prompt</button>
       <button type="button" class="link small" id="free">Free write, no prompt</button>
     </div>
-    <textarea name="text" rows="12" maxlength="20000" required placeholder="Start anywhere.">${esc(existing?.text || '')}</textarea>
+    <label class="sr-only" for="jtext">Journal entry</label>
+    <textarea id="jtext" name="text" rows="12" maxlength="20000" required placeholder="Start anywhere.">${esc(draftFor(id) ?? existing?.text ?? '')}</textarea>
+    <p class="muted small" id="draftnote">${draftFor(id) !== undefined ? 'Restored your unsaved draft.' : 'Drafts save on this phone as you type.'}</p>
     <p class="muted small" id="wc">${S.wordCount(existing?.text)} words</p>
     <button class="btn primary" type="submit">Save entry</button>
   </form>`;
@@ -384,7 +443,13 @@ function bindJournalEdit(id) {
     ptext.textContent = 'Free write';
   });
   const ta = form.querySelector('textarea');
-  ta.addEventListener('input', () => { document.getElementById('wc').textContent = `${S.wordCount(ta.value)} words`; });
+  document.getElementById('wc').textContent = `${S.wordCount(ta.value)} words`;
+  let draftTimer;
+  ta.addEventListener('input', () => {
+    document.getElementById('wc').textContent = `${S.wordCount(ta.value)} words`;
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(() => writeDraft({ id, text: ta.value, at: new Date().toISOString() }), 400);
+  });
   form.addEventListener('submit', e => {
     e.preventDefault();
     const text = ta.value.trim();
@@ -394,6 +459,8 @@ function bindJournalEdit(id) {
     } else {
       state.journal.push({ id: S.uid(), date: S.dateKey(), promptId: prompt.id, promptText: prompt.text, text, words: S.wordCount(text), savedAt: new Date().toISOString() });
     }
+    clearTimeout(draftTimer);
+    writeDraft(null);
     persist();
     toast('Entry saved.');
     go('#/journal');
@@ -508,8 +575,14 @@ function viewSettings() {
   <section class="card stack">
     <h3>Your data</h3>
     <p class="small muted">Everything is stored only in this browser on this device. Clearing browser data or switching phones will erase it unless you save a backup.</p>
-    <button class="btn" id="export">Download a backup</button>
+    <p class="small">${state.settings.lastBackupAt ? `Last backup: ${new Date(state.settings.lastBackupAt).toLocaleDateString()}.` : 'No backup saved yet.'} <span id="persistnote"></span></p>
+    <button class="btn primary" id="export">Download a backup</button>
     <label class="btn ghost file">Restore from a backup<input type="file" id="import" accept="application/json,.json" hidden></label>
+    <p class="small muted">Copies you can open in other apps. These cannot be restored into Freedom 180, so keep the backup too.</p>
+    <div class="row wrap">
+      <button class="btn" id="exportjournal">Journal as text</button>
+      <button class="btn" id="exportcsv">Check-ins as spreadsheet</button>
+    </div>
     <button class="btn danger" id="wipe">Delete everything</button>
   </section>
   <section class="card soft"><p class="small">${esc(DISCLAIMER)}</p><p class="small muted">Freedom 180, version 0.1</p></section>`;
@@ -545,13 +618,20 @@ function bindSettings() {
     state.settings.pinHash = null; persist(); toast('PIN removed.'); render();
   });
   document.getElementById('export').addEventListener('click', () => {
-    const blob = new Blob([JSON.stringify(S.makeBackup(state), null, 2)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `freedom180-backup-${S.dateKey()}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    downloadBackup(); toast('Backup saved to your downloads.'); render();
   });
+  document.getElementById('exportjournal').addEventListener('click', () => {
+    download(`freedom180-journal-${S.dateKey()}.txt`, S.journalText(state), 'text/plain');
+  });
+  document.getElementById('exportcsv').addEventListener('click', () => {
+    download(`freedom180-checkins-${S.dateKey()}.csv`, S.checkinsCSV(state), 'text/csv');
+  });
+  if (navigator.storage && navigator.storage.persisted) {
+    navigator.storage.persisted().then(p => {
+      const el = document.getElementById('persistnote');
+      if (el) el.textContent = p ? 'This browser has agreed to keep the data when space runs low.' : '';
+    }).catch(() => {});
+  }
   document.getElementById('import').addEventListener('change', async e => {
     const file = e.target.files[0];
     if (!file) return;
@@ -568,8 +648,9 @@ function bindSettings() {
   });
   document.getElementById('wipe').addEventListener('click', () => {
     if (!confirm('Delete all check-ins, goals and journal entries from this phone? This cannot be undone.')) return;
+    if (confirm('Download a backup first? Press OK to save one, or Cancel to skip.')) downloadBackup();
     if (!confirm('Last check. Delete everything?')) return;
-    S.wipe(); state = S.emptyState(); unlocked = true; go('#/');
+    S.wipe(); writeDraft(null); state = S.emptyState(); unlocked = true; go('#/');
   });
 }
 
@@ -603,26 +684,40 @@ const routes = {
   settings: [viewSettings, bindSettings],
 };
 
+const TITLES = { today: 'Today', checkin: 'Check-in', goals: 'Goals', journal: 'Journal', progress: 'Progress', help: 'Help', settings: 'Settings' };
+let firstRender = true;
+
+function afterRender(name) {
+  document.title = name ? `${name} · Freedom 180` : 'Freedom 180';
+  // Move focus to the new screen so screen readers announce it. Skip on first load.
+  if (!firstRender) app.focus({ preventScroll: true });
+  firstRender = false;
+}
+
 function render() {
   const [, route = '', param] = (location.hash || '#/').split('/');
   nav.hidden = true;
-  if (!unlocked) { app.innerHTML = viewLock(); bindLock(); return; }
+  if (!unlocked) { app.innerHTML = viewLock(); bindLock(); afterRender('Locked'); return; }
   // Help is always reachable, even before onboarding.
-  if (route === 'help') { app.innerHTML = viewHelp(); nav.hidden = !state.profile.onboarded; markNav('help'); return; }
-  if (!state.profile.onboarded || !state.tracks.length) { app.innerHTML = viewOnboarding(); bindOnboarding(); return; }
+  if (route === 'help') { app.innerHTML = viewHelp(); nav.hidden = !state.profile.onboarded; markNav('help'); window.scrollTo(0, 0); afterRender('Help'); return; }
+  if (!state.profile.onboarded || !state.tracks.length) { app.innerHTML = viewOnboarding(); bindOnboarding(); afterRender('Welcome'); return; }
   nav.hidden = false;
   if (route === 'journal' && param) {
-    app.innerHTML = viewJournalEdit(param); bindJournalEdit(param); markNav('journal');
+    app.innerHTML = viewJournalEdit(param); bindJournalEdit(param); markNav('journal'); afterRender('Journal');
   } else {
     const r = routes[route] ? route : 'today';
     const [v, b] = routes[r];
-    app.innerHTML = v(); b(); markNav(r === 'checkin' ? 'today' : r);
+    app.innerHTML = v(); b(); markNav(r === 'checkin' ? 'today' : r); afterRender(TITLES[r]);
   }
   window.scrollTo(0, 0);
 }
 
 function markNav(r) {
-  nav.querySelectorAll('a').forEach(a => a.classList.toggle('active', a.dataset.r === r));
+  nav.querySelectorAll('a').forEach(a => {
+    const on = a.dataset.r === r;
+    a.classList.toggle('active', on);
+    if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
 }
 
 window.addEventListener('hashchange', render);

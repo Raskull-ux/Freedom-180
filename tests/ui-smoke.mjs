@@ -12,6 +12,11 @@ for (const k of ['window','document','location','localStorage','FormData','HTMLE
   try { globalThis[k] = k === 'window' ? w : w[k]; } catch { Object.defineProperty(globalThis, k, { value: w[k], configurable: true }); }
 }
 w.confirm = () => true; globalThis.confirm = () => true;
+const downloads = [];
+w.URL.createObjectURL = b => { downloads.push(b); return 'blob:test'; };
+w.URL.revokeObjectURL = () => {};
+globalThis.URL.createObjectURL = w.URL.createObjectURL; globalThis.URL.revokeObjectURL = w.URL.revokeObjectURL;
+w.HTMLAnchorElement.prototype.click = function () {};
 w.scrollTo = () => {}; globalThis.scrollTo = () => {};
 w.addEventListener; globalThis.addEventListener = w.addEventListener.bind(w);
 const errors = [];
@@ -25,6 +30,8 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
 await import(new URL('file://' + root + '/js/app.js').href);
 await tick();
 ok($('#onboard'), 'onboarding shows first');
+ok(w.document.body.textContent.includes('A slip does not erase your progress'), 'onboarding explains how it works');
+ok(w.document.title.startsWith('Welcome'), 'page title set');
 ok($('#nav').hidden, 'nav hidden before onboarding');
 await go('#/help'); ok(w.document.body.textContent.includes('988'), 'help reachable before onboarding');
 await go('#/');
@@ -51,6 +58,11 @@ const today = Object.keys(st.checkins)[0];
 ok(st.checkins[today].mood === 4 && st.checkins[today].body.moved, 'check-in saved');
 ok(w.document.body.textContent.includes('Sprout'), 'tree advanced to Sprout');
 ok(w.document.body.textContent.includes('1 day run'), 'run shows 1');
+ok($('#backupnudge'), 'backup reminder shows once there is data');
+$('#backupnow').click(); await tick();
+ok(!$('#backupnudge'), 'backup reminder goes away after a backup');
+ok(downloads.length === 1 && JSON.parse(w.localStorage.getItem('freedom180.v1')).settings.lastBackupAt, 'backup downloaded and date recorded');
+ok($('#nav a[data-r=today]').getAttribute('aria-current') === 'page', 'nav marks current page');
 
 await go('#/goals');
 $('#newgoal [name=title]').value = 'Get my license back';
@@ -71,17 +83,31 @@ await go('#/goals');
 ok(w.document.body.textContent.includes('Finished'), 'goal moves to finished');
 
 await go('#/journal/new');
+$('#jform textarea').value = 'Draft that should not be lost';
+$('#jform textarea').dispatchEvent(new w.Event('input'));
+await new Promise(r => setTimeout(r, 500));
+await go('#/progress');
+await go('#/journal/new');
+ok($('#jform textarea').value === 'Draft that should not be lost', 'unsaved journal draft is restored');
+ok($('#draftnote').textContent.includes('Restored'), 'draft restore is announced');
 $('#jform textarea').value = 'Today was hard but I stayed.';
 $('#jform textarea').dispatchEvent(new w.Event('input'));
 ok($('#wc').textContent === '6 words', 'word count live');
 submit($('#jform')); await tick();
 ok(w.document.querySelectorAll('.entry').length === 1, 'journal entry listed');
+ok(!w.localStorage.getItem('freedom180.draft'), 'draft cleared after saving');
 
 await go('#/progress');
 ok($('.chart'), 'chart renders');
 ok(w.document.body.textContent.includes('checked in 1 of the last 7'), 'recap text');
 
 await go('#/settings');
+$('#exportjournal').click(); $('#exportcsv').click();
+const readBlob = b => new Promise(r => { const fr = new w.FileReader(); fr.onload = () => r(fr.result); fr.readAsText(b); });
+const jt = await readBlob(downloads[downloads.length - 2]);
+const csv = await readBlob(downloads[downloads.length - 1]);
+ok(jt.includes('Today was hard but I stayed.'), 'journal text export has the entry');
+ok(csv.startsWith('date,mood,craving,Alcohol'), 'check-in spreadsheet export has a header');
 $('#setpin [name=pin]').value = '2468';
 submit($('#setpin')); await new Promise(r => setTimeout(r, 200));
 ok(JSON.parse(w.localStorage.getItem('freedom180.v1')).settings.pinHash, 'pin hash stored');
