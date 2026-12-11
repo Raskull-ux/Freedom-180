@@ -10,7 +10,7 @@
 //
 // Before linking, make sure this app is listed as a site or app in your Associates account.
 
-export const AFFILIATE_TAG = 'freedom180-20'; // tracking ID on record; confirm before release
+export const AFFILIATE_TAG = 'baristaboricu-20'; // Amazon Associates tracking ID, confirmed Dec 11
 
 export const DISCLOSURE = 'As an Amazon Associate I earn from qualifying purchases.';
 

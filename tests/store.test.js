@@ -185,9 +185,9 @@ test('old saves without lastBackupAt still load', () => {
 test('shop links only appear for a valid ASIN and carry the tracking ID', () => {
   assert.equal(productLink({ asin: '' }), null);
   assert.equal(productLink({ asin: 'not-an-asin' }), null);
-  assert.equal(productLink({ asin: 'b000test01' }, 'freedom180-20'), 'https://www.amazon.com/dp/B000TEST01?tag=freedom180-20');
+  assert.equal(productLink({ asin: 'b000test01' }, 'baristaboricu-20'), 'https://www.amazon.com/dp/B000TEST01?tag=baristaboricu-20');
   assert.equal(productLink({ asin: 'B000TEST01' }, ''), null);
-  assert.equal(AFFILIATE_TAG, 'freedom180-20');
+  assert.equal(AFFILIATE_TAG, 'baristaboricu-20');
 });
 
 test('shop copy has the Amazon disclosure, a doctor line and no medical claims', () => {

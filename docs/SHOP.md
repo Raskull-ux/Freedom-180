@@ -4,7 +4,7 @@ The Shop screen reads everything from `js/shop.js`. No build step: edit the file
 
 ## Steps
 
-1. Check `AFFILIATE_TAG` at the top of `js/shop.js`. It is set to `freedom180-20`, the tracking ID on record. Change it if you use a different one.
+1. Check `AFFILIATE_TAG` at the top of `js/shop.js`. It is set to `baristaboricu-20`, your Amazon Associates tracking ID. Change it only if you make a new tracking ID for Freedom 180.
 2. Make sure this app (or the site it is hosted on) is listed in your Amazon Associates account before links go live.
 3. For each product, find it on Amazon and copy its ASIN: the 10 characters after `/dp/` in the product link. Paste it into that item's `asin` field.
 4. Items with no ASIN show as "Link coming soon". Items with a valid ASIN show a "View on Amazon" button.
