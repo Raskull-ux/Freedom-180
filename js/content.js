@@ -48,7 +48,7 @@ export const HELP_LINES = [
   },
   {
     name: '988 Suicide and Crisis Lifeline',
-    detail: 'Free, 24/7. Call, text or chat. Covers thoughts of suicide, emotional distress, and problems with drug or alcohol use.',
+    detail: 'Free, confidential, 24/7. Call, text or chat. Covers thoughts of suicide, emotional distress, and alcohol or drug use concerns.',
     actions: [
       { label: 'Call 988', href: 'tel:988' },
       { label: 'Text 988', href: 'sms:988' },
@@ -67,8 +67,8 @@ export const HELP_LINES = [
     name: 'Never Use Alone',
     detail: 'Peer-run, 24/7. If you are going to use alone, call. They stay on the line, and if you stop responding they send EMS to the location you gave. No judgment, no lecture.',
     actions: [
-      { label: 'Call 800-484-3731', href: 'tel:8004843731' },
-      { label: 'Backup 877-696-1996', href: 'tel:8776961996' },
+      { label: 'Call 877-696-1996', href: 'tel:8776961996' },
+      { label: 'Or 800-484-3731', href: 'tel:8004843731' },
     ],
   },
 ];
