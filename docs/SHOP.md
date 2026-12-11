@@ -7,8 +7,9 @@ The Shop screen reads everything from `js/shop.js`. No build step: edit the file
 1. Check `AFFILIATE_TAG` at the top of `js/shop.js`. It is set to `baristaboricu-20`, your Amazon Associates tracking ID. Change it only if you make a new tracking ID for Freedom 180.
 2. Make sure this app (or the site it is hosted on) is listed in your Amazon Associates account before links go live.
 3. For each product, find it on Amazon and copy its ASIN: the 10 characters after `/dp/` in the product link. Paste it into that item's `asin` field.
-4. Items with no ASIN show as "Link coming soon". Items with a valid ASIN show a "View on Amazon" button.
-5. Run `npm test`. A test fails if any product name or note makes a medical claim, or if a supplement leaves out the doctor line.
+4. Each item has a `look` line, a short tip on what to look for. It shows in the app as "Look for". Keep it about features, never health effects.
+5. Items with no ASIN show as "Link coming soon". Items with a valid ASIN show a "View on Amazon" button.
+6. Run `npm test`. A test fails if any product name or note makes a medical claim, or if a supplement leaves out the doctor line.
 
 ## Rules the shop follows
 

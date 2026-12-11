@@ -193,3 +193,16 @@ form .btn, .stack > .btn { width: 100%; }
 .shop-list .soon { flex: 0 0 auto; white-space: nowrap; }
 .shop-cat.caution { border-color: var(--accent); }
 .disclosure { margin-top: 8px; }
+
+/* Onboarding steps */
+.ob { display: flex; flex-direction: column; gap: 14px; }
+.ob-top { display: flex; justify-content: space-between; align-items: center; min-height: 32px; }
+.ob-top p { margin: 0; }
+.ob-dots { display: flex; gap: 6px; }
+.ob-dots span { flex: 1; height: 4px; border-radius: 4px; background: var(--line); }
+.ob-dots span.on { background: var(--leaf); }
+.ob h1, .ob h2 { margin: 4px 0 0; }
+.ob h1:focus, .ob h2:focus { outline: none; }
+.ob-lines, .ob-sum { padding-left: 20px; margin: 0; display: grid; gap: 6px; }
+.reason-text { font-size: 1.1rem; margin: 4px 0 0; }
+.look { color: var(--muted); }

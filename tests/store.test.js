@@ -196,11 +196,22 @@ test('shop copy has the Amazon disclosure, a doctor line and no medical claims',
   const banned = /\b(cure|cures|treat|treats|treatment for|heal|heals|relief|relieve|relieves|eases?|reduces? cravings|detox|withdrawal relief|prevent|prevents)\b/i;
   for (const c of SHOP) {
     for (const i of c.items) {
-      assert.ok(!banned.test(i.name + ' ' + i.note), `claim found in ${i.name}: ${i.note}`);
+      assert.ok(!banned.test(i.name + ' ' + i.note + ' ' + (i.look || '')), `claim found in ${i.name}: ${i.note}`);
     }
   }
   const supp = SHOP.find(c => c.id === 'supplements');
   assert.ok(supp.caution && supp.items.every(i => /doctor/.test(i.note)), 'every supplement says to check with a doctor');
   const st = shopStats();
   assert.ok(st.categories >= 6 && st.items >= 20);
+});
+
+test('old saves get an empty reason, long reasons are cut', () => {
+  const s = S.normalize({ profile: { name: "R", onboarded: true } });
+  assert.equal(s.profile.reason, '');
+  const t = S.normalize({ profile: { reason: 'x'.repeat(500) } });
+  assert.equal(t.profile.reason.length, 200);
+});
+
+test('every shop item says what to look for', () => {
+  for (const c of SHOP) for (const i of c.items) assert.ok(i.look && i.look.length > 5, `missing look for ${i.name}`);
 });

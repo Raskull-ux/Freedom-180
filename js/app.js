@@ -87,44 +87,167 @@ function go(hash) {
 
 // ---------- views ----------
 
-function viewOnboarding() {
+// Onboarding: six short steps. Nothing is saved until the last step.
+const OB_STEPS = ['Welcome', 'About you', 'Your reason', 'Help', 'Privacy', 'Ready'];
+let ob = null;
+function resetOb() { ob = { step: 0, name: '', label: '', start: S.dateKey(), reason: '', pin: '' }; }
+
+function obShell(body, { back = true } = {}) {
+  const n = ob.step;
   return `
-  <section class="card hero">
-    <h1>Freedom 180</h1>
-    <p class="lead">A private place to track your sobriety, one day at a time. No account. No cloud. It stays on this phone.</p>
-  </section>
-  <section class="card">
-    <h2>How it works</h2>
-    <ol class="how">
-      <li><strong>Check in once a day.</strong> Mood, cravings, how the day went. Under a minute.</li>
-      <li><strong>Your tree grows every day you show up.</strong> Showing up is the habit.</li>
-      <li><strong>A slip does not erase your progress.</strong> Your total sober days never go down.</li>
-      <li><strong>Help is always one tap away.</strong> Top right corner, on every screen.</li>
-    </ol>
-  </section>
-  <form id="onboard" class="card stack">
-    <label>What should the app call you? <span class="muted">(optional, a nickname is fine)</span>
-      <input name="name" maxlength="30" autocomplete="off" placeholder="Nickname">
-    </label>
-    <fieldset>
-      <legend>What are you staying off of? Add one now, you can add more later.</legend>
-      <input name="label" maxlength="40" required placeholder="Example: Opioids, Alcohol, Weed, Pills, Gambling">
-      <label>Sober since, or today if you are starting now <input type="date" name="start" value="${S.dateKey()}" max="${S.dateKey()}"></label>
-    </fieldset>
-    <p class="muted small">${esc(DISCLAIMER)}</p>
-    <button class="btn primary" type="submit">Plant the seed</button>
-  </form>`;
+  <section class="card ob" aria-labelledby="obh">
+    <div class="ob-top">
+      ${back && n > 0 ? '<button class="link" type="button" id="obback">Back</button>' : '<span></span>'}
+      <p class="small muted" id="obcount">Step ${n + 1} of ${OB_STEPS.length}</p>
+    </div>
+    <div class="ob-dots" aria-hidden="true">${OB_STEPS.map((_, i) => `<span class="${i <= n ? 'on' : ''}"></span>`).join('')}</div>
+    ${body}
+  </section>`;
+}
+
+function viewOnboarding() {
+  if (!ob) resetOb();
+  const step = [
+    () => obShell(`
+      <h1 id="obh" tabindex="-1">Freedom 180</h1>
+      <p class="lead">A private place to track your sobriety, one day at a time. No account. No cloud. It stays on this phone.</p>
+      <ol class="how">
+        <li><strong>Check in once a day.</strong> Mood, cravings, how the day went. Under a minute.</li>
+        <li><strong>Your tree grows every day you show up.</strong> Showing up is the habit.</li>
+        <li><strong>A slip does not erase your progress.</strong> Your total sober days never go down.</li>
+        <li><strong>Help is always one tap away.</strong> Top right corner, on every screen.</li>
+      </ol>
+      <button class="btn primary big" type="button" id="obnext">Get started</button>
+      <label class="btn ghost file">New phone? Restore from a backup<input type="file" id="obimport" accept="application/json,.json" hidden></label>`, { back: false }),
+    () => obShell(`
+      <form id="onboard" class="stack">
+        <h2 id="obh" tabindex="-1">About you</h2>
+        <label>What should the app call you? <span class="muted">(optional, a nickname is fine)</span>
+          <input name="name" maxlength="30" autocomplete="off" placeholder="Nickname" value="${esc(ob.name)}">
+        </label>
+        <label>What are you staying off of? <span class="muted">You can add more later.</span>
+          <input name="label" maxlength="40" required placeholder="Example: Opioids, Alcohol, Weed, Pills, Gambling" value="${esc(ob.label)}">
+        </label>
+        <label>Sober since, or today if you are starting now <input type="date" name="start" value="${esc(ob.start)}" max="${S.dateKey()}"></label>
+        <p class="small muted" id="oberr" role="alert"></p>
+        <button class="btn primary big" type="submit">Next</button>
+      </form>`),
+    () => obShell(`
+      <form id="obreason" class="stack">
+        <h2 id="obh" tabindex="-1">Your reason</h2>
+        <p>Why are you doing this? Write it for the version of you on a hard day. It shows on your Today screen, and only you can see it.</p>
+        <label class="sr-only" for="reason">Your reason</label>
+        <textarea id="reason" name="reason" rows="3" maxlength="200" placeholder="Example: My kids get the real me back.">${esc(ob.reason)}</textarea>
+        <button class="btn primary big" type="submit">Next</button>
+        <button class="btn ghost" type="button" id="obskip">Skip for now</button>
+      </form>`),
+    () => obShell(`
+      <h2 id="obh" tabindex="-1">Help is always here</h2>
+      <p>The <strong>Help</strong> button sits in the top corner of every screen. You can open it any time, even before setup is done.</p>
+      <ul class="ob-lines">
+        ${HELP_LINES.map(h => `<li><strong>${esc(h.name)}:</strong> ${esc(h.actions[0].label)}</li>`).join('')}
+      </ul>
+      <p class="small muted">If you are going to use, do not use alone. Never Use Alone stays on the line with you.</p>
+      <button class="btn primary big" type="button" id="obnext">Got it</button>`),
+    () => obShell(`
+      <form id="obpin" class="stack">
+        <h2 id="obh" tabindex="-1">Keep it private</h2>
+        <p>Add a PIN so someone who picks up your phone sees a lock screen, not your journal. You can do this later in Settings.</p>
+        <label>PIN, 4 to 8 digits <input name="pin" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{4,8}" maxlength="8"></label>
+        <label>Type it again <input name="pin2" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8"></label>
+        <p class="small muted" id="oberr" role="alert"></p>
+        <p class="small muted">There is no way to reset a forgotten PIN without deleting the data, so keep backups. The app will remind you.</p>
+        <button class="btn primary big" type="submit">Set PIN</button>
+        <button class="btn ghost" type="button" id="obskip">Skip for now</button>
+      </form>`),
+    () => obShell(`
+      <h2 id="obh" tabindex="-1">Ready${ob.name ? `, ${esc(ob.name)}` : ''}</h2>
+      <ul class="ob-sum">
+        <li><strong>Staying off:</strong> ${esc(ob.label)}</li>
+        <li><strong>Sober since:</strong> ${esc(fmtDate(ob.start))}</li>
+        ${ob.reason ? `<li><strong>Your reason:</strong> ${esc(ob.reason)}</li>` : ''}
+        <li><strong>PIN:</strong> ${ob.pin ? 'on' : 'off'}</li>
+      </ul>
+      <p class="muted small">${esc(DISCLAIMER)}</p>
+      <button class="btn primary big" type="button" id="obfinish">Plant the seed</button>`),
+  ][ob.step];
+  return step();
+}
+
+function fmtDate(key) {
+  const [y, m, d] = String(key).split('-').map(Number);
+  if (!y) return key;
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
+}
+
+function obGo(step) {
+  ob.step = step;
+  app.innerHTML = viewOnboarding();
+  bindOnboarding();
+  document.title = `${OB_STEPS[step]} · Freedom 180`;
+  const h = document.getElementById('obh');
+  if (h) h.focus({ preventScroll: true });
+  window.scrollTo(0, 0);
 }
 
 function bindOnboarding() {
-  document.getElementById('onboard').addEventListener('submit', e => {
+  const $id = id => document.getElementById(id);
+  const err = msg => { const e = $id('oberr'); if (e) e.textContent = msg; };
+  $id('obback')?.addEventListener('click', () => obGo(ob.step - 1));
+  $id('obnext')?.addEventListener('click', () => obGo(ob.step + 1));
+  $id('obskip')?.addEventListener('click', () => {
+    if (ob.step === 2) ob.reason = '';
+    if (ob.step === 4) ob.pin = '';
+    obGo(ob.step + 1);
+  });
+  $id('obimport')?.addEventListener('change', async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const raw = JSON.parse(await file.text());
+      const bad = S.validateImport(raw);
+      if (bad) return toast(bad);
+      state = S.normalize(raw.data);
+      state.profile.onboarded = true;
+      persist(); ob = null;
+      unlocked = !state.settings.pinHash;
+      toast('Backup restored.'); go('#/today');
+    } catch {
+      toast('Could not read that file.');
+    }
+  });
+  $id('onboard')?.addEventListener('submit', e => {
     e.preventDefault();
     const f = new FormData(e.target);
     const label = String(f.get('label') || '').trim();
-    if (!label) return;
-    state.profile.name = String(f.get('name') || '').trim();
-    state.tracks.push({ id: S.uid(), label, kind: 'stop', startDate: f.get('start') || S.dateKey(), active: true });
+    if (!label) return err('Add what you are staying off of to continue.');
+    ob.name = String(f.get('name') || '').trim();
+    ob.label = label;
+    const start = String(f.get('start') || '');
+    ob.start = /^\d{4}-\d{2}-\d{2}$/.test(start) && start <= S.dateKey() ? start : S.dateKey();
+    obGo(2);
+  });
+  $id('obreason')?.addEventListener('submit', e => {
+    e.preventDefault();
+    ob.reason = String(new FormData(e.target).get('reason') || '').trim();
+    obGo(3);
+  });
+  $id('obpin')?.addEventListener('submit', e => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const pin = String(f.get('pin') || ''), pin2 = String(f.get('pin2') || '');
+    if (!/^\d{4,8}$/.test(pin)) return err('Use 4 to 8 digits.');
+    if (pin !== pin2) return err('The two PINs do not match.');
+    ob.pin = pin;
+    obGo(5);
+  });
+  $id('obfinish')?.addEventListener('click', async () => {
+    state.profile.name = ob.name;
+    state.profile.reason = ob.reason;
+    state.tracks.push({ id: S.uid(), label: ob.label, kind: 'stop', startDate: ob.start, active: true });
+    if (ob.pin) state.settings.pinHash = await sha256('f180:' + ob.pin);
     state.profile.onboarded = true;
+    ob = null;
     persist();
     askPersist();
     go('#/today');
@@ -146,6 +269,12 @@ function viewToday() {
       ? `<a class="btn ghost" href="#/checkin">Edit today's check-in</a>`
       : `<a class="btn primary big" href="#/checkin">Check in for today</a>`}
   </section>
+
+  ${state.profile.reason ? `
+  <section class="card soft reason">
+    <p class="eyebrow">Your reason</p>
+    <p class="reason-text">${esc(state.profile.reason)}</p>
+  </section>` : ''}
 
   <section class="grid">
     ${active.map(t => {
@@ -232,6 +361,7 @@ function viewCheckin() {
     </section>
     <div id="slipnote" class="card soft hidden">
       <p><strong>A slip is information, not the end.</strong> Your total sober days and your tree's roots stay. Tomorrow is a fresh check-in.</p>
+      ${state.profile.reason ? `<p class="small">You wrote: <em>${esc(state.profile.reason)}</em></p>` : ''}
       <p class="small">If you are going to use, do not use alone. <a href="#/help">See help lines</a>.</p>
     </div>
     <button class="btn primary big" type="submit">Save check-in</button>
@@ -451,7 +581,7 @@ function viewShop() {
       <ul class="shop-list">
         ${c.items.map(i => {
           const href = productLink(i);
-          return `<li><div><strong>${esc(i.name)}</strong><br><span class="small muted">${esc(i.note)}</span></div>
+          return `<li><div><strong>${esc(i.name)}</strong><br><span class="small muted">${esc(i.note)}</span>${i.look ? `<br><span class="small look">Look for: ${esc(i.look)}</span>` : ''}</div>
             ${href ? `<a class="btn" href="${esc(href)}" target="_blank" rel="noopener sponsored">View on Amazon</a>` : '<span class="small muted soon">Link coming soon</span>'}</li>`;
         }).join('')}
       </ul>
@@ -466,6 +596,9 @@ function viewSettings() {
   </section>
   <form id="profile" class="card stack">
     <label>Nickname <input name="name" maxlength="30" value="${esc(state.profile.name)}"></label>
+    <label>Your reason <span class="muted small">(shows on Today)</span>
+      <textarea name="reason" rows="2" maxlength="200">${esc(state.profile.reason || '')}</textarea>
+    </label>
     <button class="btn" type="submit">Save</button>
   </form>
   <section class="card stack">
@@ -507,8 +640,10 @@ function viewSettings() {
 function bindSettings() {
   document.getElementById('profile').addEventListener('submit', e => {
     e.preventDefault();
-    state.profile.name = String(new FormData(e.target).get('name') || '').trim();
-    persist(); toast('Saved.');
+    const f = new FormData(e.target);
+    state.profile.name = String(f.get('name') || '').trim();
+    state.profile.reason = String(f.get('reason') || '').trim().slice(0, 200);
+    persist(); toast('Saved.'); render();
   });
   app.querySelectorAll('[data-pausetrack]').forEach(b => b.addEventListener('click', () => {
     const t = state.tracks.find(x => x.id === b.dataset.pausetrack);
@@ -616,7 +751,7 @@ function render() {
   if (!unlocked) { app.innerHTML = viewLock(); bindLock(); afterRender('Locked'); return; }
   // Help is always reachable, even before onboarding.
   if (route === 'help') { app.innerHTML = viewHelp(); nav.hidden = !state.profile.onboarded; markNav('help'); window.scrollTo(0, 0); afterRender('Help'); return; }
-  if (!state.profile.onboarded || !state.tracks.length) { app.innerHTML = viewOnboarding(); bindOnboarding(); afterRender('Welcome'); return; }
+  if (!state.profile.onboarded || !state.tracks.length) { app.innerHTML = viewOnboarding(); bindOnboarding(); afterRender(OB_STEPS[ob.step]); return; }
   nav.hidden = false;
   if (route === 'journal' && param) {
     app.innerHTML = viewJournalEdit(param); bindJournalEdit(param); markNav('journal'); afterRender('Journal');
