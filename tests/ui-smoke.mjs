@@ -29,15 +29,20 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
 
 await import(new URL('file://' + root + '/js/app.js').href);
 await tick();
-ok($('#onboard'), 'onboarding shows first');
+ok($('#obnext') && $('.ob'), 'onboarding shows first');
 ok(w.document.body.textContent.includes('A slip does not erase your progress'), 'onboarding explains how it works');
 ok(w.document.title.startsWith('Welcome'), 'page title set');
 ok($('#nav').hidden, 'nav hidden before onboarding');
 await go('#/help'); ok(w.document.body.textContent.includes('988'), 'help reachable before onboarding');
 await go('#/');
+$('#obnext').click(); await tick();
 $('#onboard [name=name]').value = 'Rook';
 $('#onboard [name=label]').value = 'Alcohol';
 submit($('#onboard')); await tick();
+$('#obskip').click(); await tick();
+$('#obnext').click(); await tick();
+$('#obskip').click(); await tick();
+$('#obfinish').click(); await tick();
 ok($('.tree svg'), 'today shows tree');
 ok(w.document.body.textContent.includes('Seed'), 'stage is Seed');
 ok(!w.document.body.textContent.includes('Goal'), 'no goals feature on Today');

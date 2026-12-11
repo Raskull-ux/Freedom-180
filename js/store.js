@@ -20,7 +20,7 @@ export const STATUSES = ['on', 'cut', 'slip'];
 export function emptyState() {
   return {
     version: SCHEMA_VERSION,
-    profile: { name: '', createdAt: new Date().toISOString(), onboarded: false },
+    profile: { name: '', reason: '', createdAt: new Date().toISOString(), onboarded: false },
     tracks: [],
     checkins: {},
     goals: [],
@@ -67,6 +67,7 @@ export function normalize(raw) {
   if (!raw || typeof raw !== 'object') return base;
   const s = { ...base, ...raw };
   s.profile = { ...base.profile, ...(raw.profile || {}) };
+  s.profile.reason = typeof s.profile.reason === 'string' ? s.profile.reason.slice(0, 200) : '';
   s.settings = { ...base.settings, ...(raw.settings || {}) };
   s.tracks = Array.isArray(raw.tracks) ? raw.tracks.filter(t => t && t.id && t.label) : [];
   s.goals = Array.isArray(raw.goals) ? raw.goals.filter(g => g && g.id && g.title) : [];
