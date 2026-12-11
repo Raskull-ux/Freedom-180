@@ -1,6 +1,7 @@
 import * as S from './store.js';
 import { treeSVG } from './tree.js';
-import { PROMPTS, promptForDate, HELP_LINES, SMALL_STEP_IDEAS, DISCLAIMER } from './content.js';
+import { PROMPTS, promptForDate, HELP_LINES, DISCLAIMER } from './content.js';
+import { SHOP, SHOP_NOTE, DISCLOSURE, productLink } from './shop.js';
 
 let state = S.load();
 let unlocked = !state.settings.pinHash;
@@ -90,14 +91,14 @@ function viewOnboarding() {
   return `
   <section class="card hero">
     <h1>Freedom 180</h1>
-    <p class="lead">A private place to track your recovery, your goals and your days. No account. No cloud. It stays on this phone.</p>
+    <p class="lead">A private place to track your sobriety, one day at a time. No account. No cloud. It stays on this phone.</p>
   </section>
   <section class="card">
     <h2>How it works</h2>
     <ol class="how">
-      <li><strong>Check in once a day.</strong> Mood, cravings, how your goal went. Under a minute.</li>
+      <li><strong>Check in once a day.</strong> Mood, cravings, how the day went. Under a minute.</li>
       <li><strong>Your tree grows every day you show up.</strong> Showing up is the habit.</li>
-      <li><strong>A slip does not erase your progress.</strong> Your total days on plan never go down.</li>
+      <li><strong>A slip does not erase your progress.</strong> Your total sober days never go down.</li>
       <li><strong>Help is always one tap away.</strong> Top right corner, on every screen.</li>
     </ol>
   </section>
@@ -106,14 +107,9 @@ function viewOnboarding() {
       <input name="name" maxlength="30" autocomplete="off" placeholder="Nickname">
     </label>
     <fieldset>
-      <legend>What are you working on? Add one now, you can add more later.</legend>
-      <input name="label" maxlength="40" required placeholder="Example: Opioids, Alcohol, Weed, Gambling, Sleep">
-      <div class="seg" role="radiogroup" aria-label="Goal type">
-        ${Object.entries(S.TRACK_KINDS).map(([k, v], i) => `
-          <label class="seg-opt"><input type="radio" name="kind" value="${k}" ${i === 0 ? 'checked' : ''}><span>${v.label}</span></label>`).join('')}
-      </div>
-      <p class="muted small">Stop, cut back or build. Your goal, your terms. All three count.</p>
-      <label>Start date <input type="date" name="start" value="${S.dateKey()}" max="${S.dateKey()}"></label>
+      <legend>What are you staying off of? Add one now, you can add more later.</legend>
+      <input name="label" maxlength="40" required placeholder="Example: Opioids, Alcohol, Weed, Pills, Gambling">
+      <label>Sober since, or today if you are starting now <input type="date" name="start" value="${S.dateKey()}" max="${S.dateKey()}"></label>
     </fieldset>
     <p class="muted small">${esc(DISCLAIMER)}</p>
     <button class="btn primary" type="submit">Plant the seed</button>
@@ -127,7 +123,7 @@ function bindOnboarding() {
     const label = String(f.get('label') || '').trim();
     if (!label) return;
     state.profile.name = String(f.get('name') || '').trim();
-    state.tracks.push({ id: S.uid(), label, kind: f.get('kind') || 'stop', startDate: f.get('start') || S.dateKey(), active: true });
+    state.tracks.push({ id: S.uid(), label, kind: 'stop', startDate: f.get('start') || S.dateKey(), active: true });
     state.profile.onboarded = true;
     persist();
     askPersist();
@@ -139,7 +135,6 @@ function viewToday() {
   const today = S.dateKey();
   const tree = S.treeState(state, today);
   const done = !!state.checkins[today];
-  const ns = S.nextStep(state);
   const active = state.tracks.filter(t => t.active !== false);
   return `
   <section class="card tree-card">
@@ -159,10 +154,10 @@ function viewToday() {
       const since = Math.max(0, S.daysBetween(t.startDate, today));
       return `
       <article class="card stat">
-        <p class="eyebrow">${esc(S.TRACK_KINDS[t.kind]?.label || '')}</p>
+        <p class="eyebrow">Staying off</p>
         <h3>${esc(t.label)}</h3>
         <p class="num">${run}<span> day run</span></p>
-        <p class="muted small">${total} day${total === 1 ? '' : 's'} on plan in total. Day ${since + 1} since you started.</p>
+        <p class="muted small">${total} sober day${total === 1 ? '' : 's'} logged in total. Day ${since + 1} since your start date.</p>
       </article>`;
     }).join('')}
   </section>
@@ -174,14 +169,6 @@ function viewToday() {
   </section>` : ''}
 
   <section class="card">
-    <p class="eyebrow">One step today</p>
-    ${ns
-      ? `<p class="step-line"><strong>${esc(ns.step.text)}</strong><br><span class="muted small">From: ${esc(ns.goal.title)}</span></p>
-         <button class="btn" data-step="${ns.goal.id}:${ns.step.id}">Done</button>`
-      : `<p>No open steps. <a href="#/goals">Set a goal</a> and break it into small steps.</p>`}
-  </section>
-
-  <section class="card">
     <p class="eyebrow">Today's journal prompt</p>
     <p class="prompt">${esc(promptForDate(today).text)}</p>
     <a class="btn ghost" href="#/journal/new">Write</a>
@@ -191,18 +178,6 @@ function viewToday() {
 function bindToday() {
   const bn = document.getElementById('backupnow');
   if (bn) bn.addEventListener('click', () => { downloadBackup(); toast('Backup saved to your downloads.'); render(); });
-  app.querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', () => {
-    const [gid, sid] = b.dataset.step.split(':');
-    const g = state.goals.find(x => x.id === gid);
-    const s = g && g.steps.find(x => x.id === sid);
-    if (s) {
-      s.done = true; s.doneAt = new Date().toISOString();
-      if (g.steps.every(x => x.done)) g.done = true;
-      persist();
-      toast(g.done ? 'Goal finished. That is real.' : 'Step done.');
-      render();
-    }
-  }));
 }
 
 function scale(name, min, max, value, labels, label) {
@@ -218,7 +193,7 @@ function viewCheckin() {
   const key = S.dateKey();
   const c = state.checkins[key] || {};
   const active = state.tracks.filter(t => t.active !== false);
-  const statusLabel = { on: 'On plan', cut: 'Cut back', slip: 'Slipped' };
+  const statusLabel = { on: 'Stayed off', cut: 'Used less', slip: 'Used' };
   return `
   <form id="checkin" class="stack">
     <section class="card">
@@ -256,7 +231,7 @@ function viewCheckin() {
       </label>
     </section>
     <div id="slipnote" class="card soft hidden">
-      <p><strong>A slip is information, not the end.</strong> Your total days on plan and your tree's roots stay. Tomorrow is a fresh check-in.</p>
+      <p><strong>A slip is information, not the end.</strong> Your total sober days and your tree's roots stay. Tomorrow is a fresh check-in.</p>
       <p class="small">If you are going to use, do not use alone. <a href="#/help">See help lines</a>.</p>
     </div>
     <button class="btn primary big" type="submit">Save check-in</button>
@@ -294,88 +269,6 @@ function bindCheckin() {
     persist();
     toast('Saved. You showed up today.');
     go('#/today');
-  });
-}
-
-function viewGoals() {
-  const open = state.goals.filter(g => !g.done);
-  const finished = state.goals.filter(g => g.done);
-  const goalCard = g => {
-    const pct = Math.round(S.goalProgress(g) * 100);
-    return `
-    <article class="card goal" data-goal="${g.id}">
-      <div class="row between"><h3>${esc(g.title)}</h3><span class="pill">${pct}%</span></div>
-      ${g.why ? `<p class="muted small">Why: ${esc(g.why)}</p>` : ''}
-      <div class="bar"><span data-pct="${pct}"></span></div>
-      <ul class="steps">
-        ${g.steps.map(s => `<li><label class="check"><input type="checkbox" data-toggle="${s.id}" ${s.done ? 'checked' : ''}><span>${esc(s.text)}</span></label></li>`).join('')}
-      </ul>
-      <form class="row add-step" data-add="${g.id}">
-        <input name="text" maxlength="80" placeholder="Add a small step" required>
-        <button class="btn" type="submit">Add</button>
-      </form>
-      <button class="link danger small" data-delgoal="${g.id}">Delete goal</button>
-    </article>`;
-  };
-  return `
-  <section class="card">
-    <h2>Goals</h2>
-    <p class="muted">Big goals get done in small steps. Keep each step small enough to do today.</p>
-  </section>
-  <form id="newgoal" class="card stack">
-    <label class="q">New goal <input name="title" maxlength="80" required placeholder="Example: Get my license back"></label>
-    <label>Why it matters to you <input name="why" maxlength="140" placeholder="Optional"></label>
-    <label>First step <input name="step" maxlength="80" placeholder="Example: Call the DMV and ask what I owe"></label>
-    <details><summary class="small">Need step ideas?</summary>
-      <ul class="ideas">${SMALL_STEP_IDEAS.map(i => `<li><button type="button" class="link" data-idea="${esc(i)}">${esc(i)}</button></li>`).join('')}</ul>
-    </details>
-    <button class="btn primary" type="submit">Add goal</button>
-  </form>
-  ${open.map(goalCard).join('')}
-  ${finished.length ? `<h3 class="section-title">Finished</h3>${finished.map(goalCard).join('')}` : ''}`;
-}
-
-function bindGoals() {
-  // Set bar widths through the CSSOM so the strict Content Security Policy holds.
-  app.querySelectorAll('[data-pct]').forEach(el => { el.style.width = `${el.dataset.pct}%`; });
-  const form = document.getElementById('newgoal');
-  form.addEventListener('submit', e => {
-    e.preventDefault();
-    const f = new FormData(form);
-    const g = { id: S.uid(), title: String(f.get('title')).trim(), why: String(f.get('why') || '').trim(), steps: [], createdAt: new Date().toISOString(), done: false };
-    const step = String(f.get('step') || '').trim();
-    if (step) g.steps.push({ id: S.uid(), text: step, done: false });
-    state.goals.unshift(g);
-    persist();
-    render();
-  });
-  app.querySelectorAll('[data-idea]').forEach(b => b.addEventListener('click', () => {
-    form.querySelector('[name=step]').value = b.dataset.idea;
-  }));
-  app.querySelectorAll('[data-goal]').forEach(card => {
-    const g = state.goals.find(x => x.id === card.dataset.goal);
-    card.querySelectorAll('[data-toggle]').forEach(cb => cb.addEventListener('change', () => {
-      const s = g.steps.find(x => x.id === cb.dataset.toggle);
-      s.done = cb.checked; s.doneAt = cb.checked ? new Date().toISOString() : null;
-      g.done = g.steps.length > 0 && g.steps.every(x => x.done);
-      persist();
-      render();
-    }));
-    card.querySelector('[data-add]').addEventListener('submit', e => {
-      e.preventDefault();
-      const text = new FormData(e.target).get('text').trim();
-      if (!text) return;
-      g.steps.push({ id: S.uid(), text, done: false });
-      g.done = false;
-      persist();
-      render();
-    });
-    card.querySelector('[data-delgoal]').addEventListener('click', () => {
-      if (!confirm(`Delete "${g.title}"? This cannot be undone.`)) return;
-      state.goals = state.goals.filter(x => x.id !== g.id);
-      persist();
-      render();
-    });
   });
 }
 
@@ -519,7 +412,7 @@ function viewProgress() {
         <h3>${esc(t.label)}</h3>
         <p class="small">Current run: <strong>${S.currentRun(state, t.id)}</strong></p>
         <p class="small">Longest run: <strong>${S.longestRun(state, t.id)}</strong></p>
-        <p class="small">Days on plan, all time: <strong>${S.totalOn(state, t.id)}</strong></p>
+        <p class="small">Sober days, all time: <strong>${S.totalOn(state, t.id)}</strong></p>
       </article>`).join('')}
   </section>`;
 }
@@ -543,6 +436,29 @@ function viewHelp() {
   <section class="card soft"><p class="small">${esc(DISCLAIMER)}</p></section>`;
 }
 
+function viewShop() {
+  return `
+  <section class="card">
+    <h2>Shop</h2>
+    <p class="muted">Things people often want on hand while getting sober. Comfort, not cures.</p>
+    <p class="small disclosure"><strong>${esc(DISCLOSURE)}</strong> Buying through these links supports Freedom 180 at no extra cost to you.</p>
+  </section>
+  <section class="card soft"><p class="small">${esc(SHOP_NOTE)}</p></section>
+  ${SHOP.map(c => `
+    <section class="card shop-cat${c.caution ? ' caution' : ''}" id="shop-${esc(c.id)}">
+      <h3>${esc(c.title)}</h3>
+      <p class="muted small">${esc(c.blurb)}</p>
+      <ul class="shop-list">
+        ${c.items.map(i => {
+          const href = productLink(i);
+          return `<li><div><strong>${esc(i.name)}</strong><br><span class="small muted">${esc(i.note)}</span></div>
+            ${href ? `<a class="btn" href="${esc(href)}" target="_blank" rel="noopener sponsored">View on Amazon</a>` : '<span class="small muted soon">Link coming soon</span>'}</li>`;
+        }).join('')}
+      </ul>
+    </section>`).join('')}
+  <section class="card soft"><p class="small">Prices and availability are set by Amazon and can change. ${esc(DISCLOSURE)}</p></section>`;
+}
+
 function viewSettings() {
   return `
   <section class="card">
@@ -553,15 +469,15 @@ function viewSettings() {
     <button class="btn" type="submit">Save</button>
   </form>
   <section class="card stack">
-    <h3>What you are working on</h3>
+    <h3>What you are staying off of</h3>
     ${state.tracks.map(t => `
       <div class="row between track-row">
-        <span>${esc(t.label)} <span class="muted small">${esc(S.TRACK_KINDS[t.kind]?.label || '')}${t.active === false ? ', paused' : ''}</span></span>
+        <span>${esc(t.label)} <span class="muted small">${t.active === false ? 'paused' : ''}</span></span>
         <button class="link small" data-pausetrack="${t.id}">${t.active === false ? 'Resume' : 'Pause'}</button>
       </div>`).join('')}
     <form id="addtrack" class="stack">
-      <input name="label" maxlength="40" required placeholder="Add another, like Sleep or Exercise">
-      <div class="seg">${Object.entries(S.TRACK_KINDS).map(([k, v], i) => `<label class="seg-opt"><input type="radio" name="kind" value="${k}" ${i === 0 ? 'checked' : ''}><span>${v.label}</span></label>`).join('')}</div>
+      <label class="sr-only" for="addlabel">Add another</label>
+      <input id="addlabel" name="label" maxlength="40" required placeholder="Add another, like Alcohol or Nicotine">
       <button class="btn" type="submit">Add</button>
     </form>
   </section>
@@ -602,7 +518,7 @@ function bindSettings() {
   document.getElementById('addtrack').addEventListener('submit', e => {
     e.preventDefault();
     const f = new FormData(e.target);
-    state.tracks.push({ id: S.uid(), label: String(f.get('label')).trim(), kind: f.get('kind') || 'stop', startDate: S.dateKey(), active: true });
+    state.tracks.push({ id: S.uid(), label: String(f.get('label')).trim(), kind: 'stop', startDate: S.dateKey(), active: true });
     persist(); render();
   });
   const setpin = document.getElementById('setpin');
@@ -647,7 +563,7 @@ function bindSettings() {
     }
   });
   document.getElementById('wipe').addEventListener('click', () => {
-    if (!confirm('Delete all check-ins, goals and journal entries from this phone? This cannot be undone.')) return;
+    if (!confirm('Delete all check-ins and journal entries from this phone? This cannot be undone.')) return;
     if (confirm('Download a backup first? Press OK to save one, or Cancel to skip.')) downloadBackup();
     if (!confirm('Last check. Delete everything?')) return;
     S.wipe(); writeDraft(null); state = S.emptyState(); unlocked = true; go('#/');
@@ -677,14 +593,14 @@ function bindLock() {
 const routes = {
   today: [viewToday, bindToday],
   checkin: [viewCheckin, bindCheckin],
-  goals: [viewGoals, bindGoals],
+  shop: [viewShop, () => {}],
   journal: [viewJournal, bindJournal],
   progress: [viewProgress, () => {}],
   help: [viewHelp, () => {}],
   settings: [viewSettings, bindSettings],
 };
 
-const TITLES = { today: 'Today', checkin: 'Check-in', goals: 'Goals', journal: 'Journal', progress: 'Progress', help: 'Help', settings: 'Settings' };
+const TITLES = { today: 'Today', checkin: 'Check-in', shop: 'Shop', journal: 'Journal', progress: 'Progress', help: 'Help', settings: 'Settings' };
 let firstRender = true;
 
 function afterRender(name) {

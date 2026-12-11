@@ -1,6 +1,6 @@
 // Offline cache for the app shell. No network calls carry user data:
 // all data lives in localStorage on the device.
-const CACHE = 'freedom180-v2';
+const CACHE = 'freedom180-v3';
 const SHELL = [
   './',
   './index.html',
@@ -9,6 +9,7 @@ const SHELL = [
   './js/store.js',
   './js/content.js',
   './js/tree.js',
+  './js/shop.js',
   './manifest.webmanifest',
   './icons/icon.svg',
   './icons/icon-192.png',

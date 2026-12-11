@@ -73,16 +73,5 @@ export const HELP_LINES = [
   },
 ];
 
-export const SMALL_STEP_IDEAS = [
-  'Drink a full glass of water before noon',
-  'Walk for 10 minutes',
-  'Text one person you trust',
-  'Write three lines in the journal',
-  'Go to bed 30 minutes earlier',
-  'Eat one real meal before 2 PM',
-  'Delete one number or app that pulls you back',
-  'Put the next appointment in your phone calendar',
-];
-
 export const DISCLAIMER =
   'Freedom 180 is a peer support and self-tracking tool. It is not medical care, therapy or a treatment program, and it does not give medical advice. Talk to your doctor or care team about medication and treatment decisions.';

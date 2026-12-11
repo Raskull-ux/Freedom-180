@@ -5,16 +5,16 @@
 export const STORAGE_KEY = 'freedom180.v1';
 export const SCHEMA_VERSION = 1;
 
+// Every track is something the person is staying off of. `kind` is kept in the data
+// for older saves; new tracks are always 'stop'.
 export const TRACK_KINDS = {
-  stop: { label: 'Stop', help: 'Not doing it at all.' },
-  cutback: { label: 'Cut back', help: 'Doing less, on your terms.' },
-  build: { label: 'Build', help: 'A habit you want more of, like moving or sleep.' },
+  stop: { label: 'Staying off', help: 'Not using it at all.' },
 };
 
 // Status for one track on one day.
-// on   = stayed on plan
-// cut  = used or did less than usual (cut back), not a full slip
-// slip = off plan today
+// on   = stayed off today
+// cut  = used, but less than usual
+// slip = used today
 export const STATUSES = ['on', 'cut', 'slip'];
 
 export function emptyState() {
@@ -148,7 +148,7 @@ export function longestRun(state, trackId) {
   return best;
 }
 
-// Total days ever marked "on". This number never goes down: a slip does not erase it.
+// Total sober days ever logged. This number never goes down: a slip does not erase it.
 export function totalOn(state, trackId) {
   return Object.keys(state.checkins).filter(k => statusOn(state, trackId, k) === 'on').length;
 }
@@ -212,7 +212,7 @@ export function weeklyRecap(state, today = dateKey()) {
     lines.push(s);
   }
   if (thisWeek.mood !== null) lines.push(`Mood averaged ${thisWeek.mood.toFixed(1)} out of 5.`);
-  if (thisWeek.onRate !== null) lines.push(`You were on plan for ${Math.round(thisWeek.onRate * 100)}% of the goals you logged.`);
+  if (thisWeek.onRate !== null) lines.push(`You stayed off ${Math.round(thisWeek.onRate * 100)}% of the time you logged.`);
   if (thisWeek.moved) lines.push(`You moved your body on ${thisWeek.moved} day${thisWeek.moved === 1 ? '' : 's'}.`);
   return lines;
 }
@@ -251,22 +251,6 @@ export function treeState(state, today = dateKey()) {
   };
 }
 
-// ---------- goals ----------
-
-export function goalProgress(goal) {
-  if (!goal.steps.length) return goal.done ? 1 : 0;
-  return goal.steps.filter(s => s.done).length / goal.steps.length;
-}
-
-export function nextStep(state) {
-  for (const g of state.goals) {
-    if (g.done) continue;
-    const s = g.steps.find(x => !x.done);
-    if (s) return { goal: g, step: s };
-  }
-  return null;
-}
-
 export function wordCount(text) {
   const t = (text || '').trim();
   return t ? t.split(/\s+/).length : 0;
@@ -301,7 +285,7 @@ function csvCell(v) {
   return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
 }
 
-// Check-ins as a spreadsheet (CSV), one row per day, one column per goal.
+// Check-ins as a spreadsheet (CSV), one row per day, one column per thing tracked.
 export function checkinsCSV(state) {
   const tracks = state.tracks;
   const header = ['date', 'mood', 'craving', ...tracks.map(t => t.label), 'slept', 'ate', 'water', 'moved', 'win', 'note'];

@@ -1,7 +1,7 @@
 {
   "name": "Freedom 180",
   "short_name": "Freedom 180",
-  "description": "A private recovery and goal tracker. Your data stays on your phone.",
+  "description": "A private sobriety tracker. Your data stays on your phone.",
   "start_url": "./#/today",
   "scope": "./",
   "display": "standalone",

@@ -40,6 +40,7 @@ $('#onboard [name=label]').value = 'Alcohol';
 submit($('#onboard')); await tick();
 ok($('.tree svg'), 'today shows tree');
 ok(w.document.body.textContent.includes('Seed'), 'stage is Seed');
+ok(!w.document.body.textContent.includes('Goal'), 'no goals feature on Today');
 ok(!$('#nav').hidden, 'nav visible');
 
 await go('#/checkin');
@@ -64,23 +65,14 @@ ok(!$('#backupnudge'), 'backup reminder goes away after a backup');
 ok(downloads.length === 1 && JSON.parse(w.localStorage.getItem('freedom180.v1')).settings.lastBackupAt, 'backup downloaded and date recorded');
 ok($('#nav a[data-r=today]').getAttribute('aria-current') === 'page', 'nav marks current page');
 
+await go('#/shop');
+ok(w.document.body.textContent.includes('As an Amazon Associate I earn from qualifying purchases.'), 'shop shows the Amazon disclosure');
+ok(w.document.body.textContent.includes('doctor or pharmacist'), 'shop says to check with a doctor');
+ok(w.document.querySelectorAll('.shop-cat').length >= 6, 'shop shows the comfort categories');
+ok(w.document.querySelectorAll('.shop-list a').length === 0 && w.document.querySelectorAll('.soon').length > 0, 'no links until product IDs are added');
+ok($('#nav a[data-r=shop]').getAttribute('aria-current') === 'page', 'shop marked in nav');
 await go('#/goals');
-$('#newgoal [name=title]').value = 'Get my license back';
-$('#newgoal [name=step]').value = 'Call the DMV';
-submit($('#newgoal')); await tick();
-const addForm = w.document.querySelector('[data-add]');
-addForm.querySelector('[name=text]').value = 'Pay the fine';
-submit(addForm); await tick();
-ok(w.document.querySelectorAll('.steps li').length === 2, 'goal has two steps');
-ok(w.document.querySelector('[data-pct]').style.width === '0%', 'progress bar width set via CSSOM');
-const cb = w.document.querySelector('[data-toggle]'); cb.checked = true; cb.dispatchEvent(new w.Event('change'));
-await tick();
-ok(w.document.querySelector('.pill').textContent === '50%', 'goal 50% after one step');
-await go('#/today');
-ok(w.document.body.textContent.includes('Pay the fine'), 'today shows next step');
-w.document.querySelector('[data-step]').click(); await tick();
-await go('#/goals');
-ok(w.document.body.textContent.includes('Finished'), 'goal moves to finished');
+ok($('.tree svg'), 'old goals address falls back to Today');
 
 await go('#/journal/new');
 $('#jform textarea').value = 'Draft that should not be lost';

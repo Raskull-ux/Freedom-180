@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as S from '../js/store.js';
 import { PROMPTS, promptForDate, HELP_LINES } from '../js/content.js';
 import { treeSVG } from '../js/tree.js';
+import { SHOP, SHOP_NOTE, DISCLOSURE, AFFILIATE_TAG, productLink, shopStats } from '../js/shop.js';
 
 function memoryStorage() {
   const m = new Map();
@@ -38,7 +39,7 @@ test('current run counts back from today and survives a missing check-in today',
   assert.equal(S.currentRun(s, 't1', '2026-12-11'), 4);
 });
 
-test('a slip resets the run but never reduces total days on plan', () => {
+test('a slip resets the run but never reduces total sober days', () => {
   const s = withTrack();
   ['2026-12-05', '2026-12-06', '2026-12-07'].forEach(k => checkin(s, k, 'on'));
   const before = S.totalOn(s, 't1');
@@ -75,7 +76,7 @@ test('weekly recap compares cravings with the week before', () => {
   const lines = S.weeklyRecap(s, '2026-12-11');
   assert.ok(lines[0].includes('7 of the last 7'));
   assert.ok(lines.some(l => l.includes('down from 8.0')));
-  assert.ok(lines.some(l => l.includes('100%')));
+  assert.ok(lines.some(l => l.includes('stayed off 100%')));
 });
 
 test('weekly recap with no check-ins gives one encouraging line', () => {
@@ -112,13 +113,6 @@ test('normalize drops broken records and fills defaults', () => {
   assert.equal(n.tracks.length, 1);
   assert.deepEqual(n.goals[0].steps, []);
   assert.equal(n.settings.pinHash, null);
-});
-
-test('goals: progress and next step', () => {
-  const s = withTrack();
-  s.goals.push({ id: 'g1', title: 'License', steps: [{ id: 'a', text: 'Call DMV', done: true }, { id: 'b', text: 'Pay fine', done: false }], done: false });
-  assert.equal(S.goalProgress(s.goals[0]), 0.5);
-  assert.equal(S.nextStep(s).step.text, 'Pay fine');
 });
 
 test('daily prompt is the same all day and always valid', () => {
@@ -186,4 +180,27 @@ test('old saves without lastBackupAt still load', () => {
   const n = S.normalize({ settings: { pinHash: 'abc' }, tracks: [] });
   assert.equal(n.settings.pinHash, 'abc');
   assert.equal(n.settings.lastBackupAt, null);
+});
+
+test('shop links only appear for a valid ASIN and carry the tracking ID', () => {
+  assert.equal(productLink({ asin: '' }), null);
+  assert.equal(productLink({ asin: 'not-an-asin' }), null);
+  assert.equal(productLink({ asin: 'b000test01' }, 'freedom180-20'), 'https://www.amazon.com/dp/B000TEST01?tag=freedom180-20');
+  assert.equal(productLink({ asin: 'B000TEST01' }, ''), null);
+  assert.equal(AFFILIATE_TAG, 'freedom180-20');
+});
+
+test('shop copy has the Amazon disclosure, a doctor line and no medical claims', () => {
+  assert.equal(DISCLOSURE, 'As an Amazon Associate I earn from qualifying purchases.');
+  assert.match(SHOP_NOTE, /doctor or pharmacist/);
+  const banned = /\b(cure|cures|treat|treats|treatment for|heal|heals|relief|relieve|relieves|eases?|reduces? cravings|detox|withdrawal relief|prevent|prevents)\b/i;
+  for (const c of SHOP) {
+    for (const i of c.items) {
+      assert.ok(!banned.test(i.name + ' ' + i.note), `claim found in ${i.name}: ${i.note}`);
+    }
+  }
+  const supp = SHOP.find(c => c.id === 'supplements');
+  assert.ok(supp.caution && supp.items.every(i => /doctor/.test(i.note)), 'every supplement says to check with a doctor');
+  const st = shopStats();
+  assert.ok(st.categories >= 6 && st.items >= 20);
 });
