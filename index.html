@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14211b">
+  <meta name="description" content="Freedom 180: a private recovery and goal tracker. No account, no cloud. Your data stays on your phone.">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'">
+  <title>Freedom 180</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <a class="help-fab" href="#/help" aria-label="Get help now">Help</a>
+  <main id="app" tabindex="-1">
+    <noscript><p class="card">Freedom 180 needs JavaScript turned on. Nothing you enter ever leaves this device.</p></noscript>
+  </main>
+  <nav id="nav" hidden aria-label="Main">
+    <a href="#/today" data-r="today">Today</a>
+    <a href="#/goals" data-r="goals">Goals</a>
+    <a href="#/journal" data-r="journal">Journal</a>
+    <a href="#/progress" data-r="progress">Progress</a>
+    <a href="#/settings" data-r="settings">Settings</a>
+  </nav>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

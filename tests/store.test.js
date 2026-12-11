@@ -1,0 +1,146 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as S from '../js/store.js';
+import { PROMPTS, promptForDate, HELP_LINES } from '../js/content.js';
+import { treeSVG } from '../js/tree.js';
+
+function memoryStorage() {
+  const m = new Map();
+  return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) };
+}
+
+function withTrack() {
+  const s = S.emptyState();
+  s.profile.onboarded = true;
+  s.tracks.push({ id: 't1', label: 'Alcohol', kind: 'stop', startDate: '2026-11-01', active: true });
+  return s;
+}
+
+function checkin(s, key, status, extra = {}) {
+  s.checkins[key] = { date: key, mood: 3, craving: 4, tracks: { t1: status }, body: {}, ...extra };
+}
+
+test('date helpers are stable across month ends and DST', () => {
+  assert.equal(S.addDays('2026-11-30', 1), '2026-12-01');
+  assert.equal(S.addDays('2026-03-08', 1), '2026-03-09');
+  assert.equal(S.addDays('2026-11-01', 1), '2026-11-02');
+  assert.equal(S.daysBetween('2026-12-01', '2026-12-11'), 10);
+  assert.equal(S.dateKey(new Date(2026, 0, 5)), '2026-01-05');
+});
+
+test('current run counts back from today and survives a missing check-in today', () => {
+  const s = withTrack();
+  checkin(s, '2026-12-08', 'on');
+  checkin(s, '2026-12-09', 'on');
+  checkin(s, '2026-12-10', 'on');
+  assert.equal(S.currentRun(s, 't1', '2026-12-11'), 3, 'no check-in today yet, run still shows');
+  checkin(s, '2026-12-11', 'on');
+  assert.equal(S.currentRun(s, 't1', '2026-12-11'), 4);
+});
+
+test('a slip resets the run but never reduces total days on plan', () => {
+  const s = withTrack();
+  ['2026-12-05', '2026-12-06', '2026-12-07'].forEach(k => checkin(s, k, 'on'));
+  const before = S.totalOn(s, 't1');
+  checkin(s, '2026-12-08', 'slip');
+  assert.equal(S.currentRun(s, 't1', '2026-12-08'), 0);
+  assert.equal(S.totalOn(s, 't1'), before);
+  assert.equal(S.longestRun(s, 't1'), 3);
+});
+
+test('a gap in check-ins breaks the longest run', () => {
+  const s = withTrack();
+  ['2026-12-01', '2026-12-02', '2026-12-04', '2026-12-05', '2026-12-06'].forEach(k => checkin(s, k, 'on'));
+  assert.equal(S.longestRun(s, 't1'), 3);
+});
+
+test('tree grows with check-ins and a slip only thins the leaves', () => {
+  const s = withTrack();
+  assert.equal(S.treeState(s, '2026-12-11').stage, 'Seed');
+  for (let i = 0; i < 7; i++) checkin(s, S.addDays('2026-12-11', -i), 'on');
+  const good = S.treeState(s, '2026-12-11');
+  assert.equal(good.stage, 'Sapling');
+  assert.equal(good.health, 1);
+  checkin(s, '2026-12-11', 'slip');
+  const after = S.treeState(s, '2026-12-11');
+  assert.equal(after.growth, good.growth, 'growth does not drop after a slip');
+  assert.equal(after.stage, 'Sapling');
+  assert.ok(after.health < good.health && after.health > 0.35);
+});
+
+test('weekly recap compares cravings with the week before', () => {
+  const s = withTrack();
+  for (let i = 7; i < 14; i++) checkin(s, S.addDays('2026-12-11', -i), 'on', { craving: 8 });
+  for (let i = 0; i < 7; i++) checkin(s, S.addDays('2026-12-11', -i), 'on', { craving: 4 });
+  const lines = S.weeklyRecap(s, '2026-12-11');
+  assert.ok(lines[0].includes('7 of the last 7'));
+  assert.ok(lines.some(l => l.includes('down from 8.0')));
+  assert.ok(lines.some(l => l.includes('100%')));
+});
+
+test('weekly recap with no check-ins gives one encouraging line', () => {
+  const lines = S.weeklyRecap(withTrack(), '2026-12-11');
+  assert.equal(lines.length, 1);
+});
+
+test('save and load round trip through storage', () => {
+  const st = memoryStorage();
+  const s = withTrack();
+  checkin(s, '2026-12-11', 'on');
+  S.save(s, st);
+  const back = S.load(st);
+  assert.deepEqual(back.checkins, s.checkins);
+  assert.equal(back.tracks[0].label, 'Alcohol');
+  S.wipe(st);
+  assert.equal(S.load(st).tracks.length, 0);
+});
+
+test('load survives corrupt storage', () => {
+  const st = memoryStorage();
+  st.setItem(S.STORAGE_KEY, '{not json');
+  assert.deepEqual(S.load(st).tracks, []);
+});
+
+test('backup validation rejects foreign or newer files', () => {
+  assert.ok(S.validateImport({ foo: 1 }));
+  assert.ok(S.validateImport({ app: 'freedom180', data: { version: 99 } }));
+  assert.equal(S.validateImport(S.makeBackup(withTrack())), null);
+});
+
+test('normalize drops broken records and fills defaults', () => {
+  const n = S.normalize({ tracks: [{ id: 'a' }, { id: 'b', label: 'Sleep' }], goals: [{ id: 'g', title: 'X' }], settings: {} });
+  assert.equal(n.tracks.length, 1);
+  assert.deepEqual(n.goals[0].steps, []);
+  assert.equal(n.settings.pinHash, null);
+});
+
+test('goals: progress and next step', () => {
+  const s = withTrack();
+  s.goals.push({ id: 'g1', title: 'License', steps: [{ id: 'a', text: 'Call DMV', done: true }, { id: 'b', text: 'Pay fine', done: false }], done: false });
+  assert.equal(S.goalProgress(s.goals[0]), 0.5);
+  assert.equal(S.nextStep(s).step.text, 'Pay fine');
+});
+
+test('daily prompt is the same all day and always valid', () => {
+  assert.deepEqual(promptForDate('2026-12-11'), promptForDate('2026-12-11'));
+  for (let i = 0; i < 400; i++) {
+    const p = promptForDate(S.addDays('2026-01-01', i));
+    assert.ok(PROMPTS[p.id] === p.text);
+  }
+});
+
+test('help lines have usable links', () => {
+  for (const h of HELP_LINES) for (const a of h.actions) assert.match(a.href, /^(tel:|sms:|https:\/\/)/);
+});
+
+test('tree SVG renders for every stage', () => {
+  for (let i = 0; i < S.TREE_STAGES.length; i++) {
+    const svg = treeSVG({ stageIndex: i, health: 0.5 });
+    assert.ok(svg.startsWith('<svg') && svg.endsWith('</svg>'));
+  }
+});
+
+test('word count', () => {
+  assert.equal(S.wordCount('  one two\nthree '), 3);
+  assert.equal(S.wordCount(''), 0);
+});
