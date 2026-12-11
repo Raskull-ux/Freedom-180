@@ -107,7 +107,7 @@ function viewOnboarding() {
       <input name="name" maxlength="30" autocomplete="off" placeholder="Nickname">
     </label>
     <fieldset>
-      <legend>What are you staying off of? Add one now, you can add more later.</legend>
+      <legend>What are you staying off of? Add one now. You can add more later.</legend>
       <input name="label" maxlength="40" required placeholder="Example: Opioids, Alcohol, Weed, Pills, Gambling">
       <label>Sober since, or today if you are starting now <input type="date" name="start" value="${S.dateKey()}" max="${S.dateKey()}"></label>
     </fieldset>
